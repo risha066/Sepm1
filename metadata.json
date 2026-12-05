@@ -1,0 +1,6 @@
+{
+  "name": "SEPM Intelligence",
+  "description": "Your Smart Academic Companion for Software Engineering and Project Management (SEPM), grounded in prescribed SEPM textbooks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

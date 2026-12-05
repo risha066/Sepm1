@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  analyzeQuestion,
+  buildVerifiedSources,
+  deriveConversationTitle,
+  isFollowUpInstruction,
+  parseUsedSourceIndices,
+  retrieveUnifiedEvidence,
+  shouldIncludeDiagram,
+  validateSyllabusAndScope,
+} from './sepmEngine.ts';
+
+test('validateSyllabusAndScope accepts all core SEPM suggested questions', () => {
+  const questions = [
+    'What is Software Engineering?',
+    'Explain the Software Development Life Cycle.',
+    'What is project management?',
+    'Explain risk management.',
+    'What are the different software process models?',
+    'Explain software testing.',
+    'What is SDLC?',
+    'Define software development life cycle.',
+  ];
+  for (const q of questions) {
+    const res = validateSyllabusAndScope(q, false);
+    assert.equal(res.valid, true, `Expected valid for: ${q}`);
+    assert.equal(res.status, 'valid');
+  }
+});
+
+test('validateSyllabusAndScope rejects out-of-scope non-SEPM topics with exact message', () => {
+  const outOfScope = [
+    'Explain the OSI seven-layer networking model.',
+    'Explain photosynthesis in plants.',
+    'How to bake a pizza?',
+  ];
+  for (const q of outOfScope) {
+    const res = validateSyllabusAndScope(q, false);
+    assert.equal(res.valid, false, `Expected out-of-scope for: ${q}`);
+    assert.equal(res.status, 'out_of_scope');
+    assert.equal(
+      res.message,
+      'This topic is not available in the provided SEPM textbook/reference material.'
+    );
+  }
+});
+
+test('validateSyllabusAndScope detects ambiguous single-word queries without history and allows follow-ups with history', () => {
+  const ambiguous = validateSyllabusAndScope('model', false);
+  assert.equal(ambiguous.valid, false);
+  assert.equal(ambiguous.status, 'ambiguous');
+
+  const followUpNoHistory = validateSyllabusAndScope('Summarize this', false);
+  assert.equal(followUpNoHistory.valid, false);
+
+  const followUpWithHistory = validateSyllabusAndScope('Summarize this in bullet points', true);
+  assert.equal(followUpWithHistory.valid, true);
+  assert.equal(isFollowUpInstruction('Summarize this in bullet points'), true);
+});
+
+test('analyzeQuestion routes SDLC variants, project management, risk management, and testing accurately', () => {
+  const sdlcShort = analyzeQuestion('What is SDLC?');
+  const sdlcLong = analyzeQuestion('Define software development life cycle.');
+  assert.deepEqual(sdlcShort.chapterHints, [2]);
+  assert.deepEqual(sdlcLong.chapterHints, [2]);
+  assert.equal(sdlcShort.preferredBooks, 'pressman-7e');
+
+  const pm = analyzeQuestion('What is project management?');
+  assert.equal(pm.preferredBooks, 'hughes-6e');
+  assert.equal(pm.targetModule, 4);
+
+  const risk = analyzeQuestion('Explain risk management.');
+  assert.deepEqual(risk.chapterHints, [28]);
+  assert.equal(risk.preferredBooks, 'pressman-7e');
+
+  const testing = analyzeQuestion('Explain software testing.');
+  assert.deepEqual(testing.chapterHints, [17, 18]);
+  assert.equal(testing.preferredBooks, 'pressman-7e');
+
+  const cmp = analyzeQuestion('Compare Waterfall and Incremental models');
+  assert.equal(cmp.taskType, 'comparison');
+  assert.equal(shouldIncludeDiagram('Compare Waterfall and Incremental models', [], cmp), false);
+});
+
+test('retrieveUnifiedEvidence returns textbook-grounded passages and skips Table of Contents boilerplate', async () => {
+  const queries = [
+    'What is Software Engineering?',
+    'What is SDLC?',
+    'Define software development life cycle.',
+    'What is project management?',
+    'Explain risk management.',
+    'What are the different software process models?',
+    'Explain software testing.',
+  ];
+
+  for (const q of queries) {
+    const { evidence } = await retrieveUnifiedEvidence(q, 0);
+    assert.ok(evidence.length > 0, `Expected non-empty evidence for: ${q}`);
+    for (const item of evidence) {
+      assert.equal(
+        item.content.toLowerCase().includes('table of contents'),
+        false,
+        `Table of Contents chunk leaked for: ${q}`
+      );
+    }
+  }
+});
+
+test('parseUsedSourceIndices strips citation HTML comment and buildVerifiedSources deduplicates', async () => {
+  const { evidence } = await retrieveUnifiedEvidence('What is Software Engineering?', 0);
+  const parsed = parseUsedSourceIndices('Software engineering is systematic.\n\n<!-- USED_SOURCES: 1, 1, 99 -->', evidence.length);
+  assert.equal(parsed.cleanedText, 'Software engineering is systematic.');
+  assert.deepEqual(parsed.usedIndices, [1]);
+
+  const sources = buildVerifiedSources(evidence);
+  assert.ok(sources.length >= 1);
+  assert.ok(sources[0].textbook.length > 0);
+});
+
+test('deriveConversationTitle trims long questions cleanly', () => {
+  assert.equal(deriveConversationTitle(''), 'New SEPM Discussion');
+  assert.equal(deriveConversationTitle('What is SDLC?'), 'What is SDLC?');
+  assert.equal(
+    deriveConversationTitle('Explain the difference between Waterfall, Incremental, and Spiral process models in detail').length <= 52,
+    true
+  );
+});

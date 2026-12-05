@@ -1,0 +1,146 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+@keyframes typingBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.typing-dot {
+  animation: typingBounce 1.2s infinite ease-in-out;
+}
+
+.typing-dot-2 {
+  animation: typingBounce 1.2s infinite ease-in-out 0.16s;
+}
+
+.typing-dot-3 {
+  animation: typingBounce 1.2s infinite ease-in-out 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot,
+  .typing-dot-2,
+  .typing-dot-3 {
+    animation: none !important;
+  }
+}
+
+/* Clean ChatGPT-style Markdown prose */
+.sepm-markdown h1,
+.sepm-markdown h2,
+.sepm-markdown h3,
+.sepm-markdown h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+}
+
+.sepm-markdown h1:first-child,
+.sepm-markdown h2:first-child,
+.sepm-markdown h3:first-child {
+  margin-top: 0;
+}
+
+.sepm-markdown h1 { font-size: 1.25rem; }
+.sepm-markdown h2 { font-size: 1.125rem; }
+.sepm-markdown h3 { font-size: 1rem; }
+
+.sepm-markdown p {
+  margin-bottom: 0.85em;
+  line-height: 1.7;
+}
+
+.sepm-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.sepm-markdown ul,
+.sepm-markdown ol {
+  margin: 0.6em 0 0.9em 1.35rem;
+}
+
+.sepm-markdown ul {
+  list-style-type: disc;
+}
+
+.sepm-markdown ol {
+  list-style-type: decimal;
+}
+
+.sepm-markdown li {
+  margin-bottom: 0.35em;
+  line-height: 1.65;
+}
+
+.sepm-markdown strong {
+  font-weight: 600;
+}
+
+.sepm-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sepm-markdown th,
+.sepm-markdown td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.sepm-markdown th {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.sepm-markdown pre {
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 0.85rem 0;
+  font-size: 0.8125rem;
+}
+
+.sepm-markdown code {
+  font-size: 0.875em;
+  padding: 0.15em 0.35em;
+  border-radius: 0.35rem;
+}
+
+.sepm-markdown pre code {
+  padding: 0;
+  background: transparent;
+}
