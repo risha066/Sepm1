@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  FileText,
   GraduationCap,
   Menu,
   Moon,
@@ -19,7 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ChatMessage, ConversationDetail, ConversationSummary, ExamWeightage } from '../types';
+import { Bcs501PyqItem, ChatMessage, ConversationDetail, ConversationSummary, ExamWeightage } from '../types';
 import { MermaidDiagram } from './MermaidDiagram';
 
 const VTU_WEIGHTAGE_OPTIONS: ReadonlyArray<{
@@ -81,6 +82,9 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
   });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [examWeightage, setExamWeightage] = useState<ExamWeightage>(readInitialWeightage);
+  const [pyqs, setPyqs] = useState<Bcs501PyqItem[]>([]);
+  const [pyqModuleFilter, setPyqModuleFilter] = useState<number>(0);
+  const [pyqDrawerOpen, setPyqDrawerOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -91,7 +95,7 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Load saved conversation summaries on mount
+  // Load saved conversation summaries and VTU BCS501 PYQs on mount
   useEffect(() => {
     fetch('/api/conversations')
       .then(res => (res.ok ? res.json() : Promise.reject(new Error('Failed to load conversations'))))
@@ -102,6 +106,17 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
       })
       .catch(err => {
         console.error('Failed to fetch conversation list:', err);
+      });
+
+    fetch('/api/pyqs')
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error('Failed to load PYQs'))))
+      .then(data => {
+        if (Array.isArray(data.pyqs)) {
+          setPyqs(data.pyqs);
+        }
+      })
+      .catch(err => {
+        console.error('Failed to fetch VTU BCS501 PYQs:', err);
       });
   }, []);
 
@@ -118,9 +133,10 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [input]);
 
-  async function submitQuestion(rawText: string) {
+  async function submitQuestion(rawText: string, overrideFormat?: ExamWeightage) {
     const trimmed = rawText.trim();
     if (!trimmed || isLoading || regeneratingMsgId) return;
+    const effectiveFormat = overrideFormat ?? examWeightage;
 
     setErrorState(null);
 
@@ -143,7 +159,7 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
         body: JSON.stringify({
           message: trimmed,
           moduleFilter: 0,
-          answerFormat: examWeightage,
+          answerFormat: effectiveFormat,
         }),
       });
 
@@ -295,6 +311,98 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
     setExpandedSources(prev => ({ ...prev, [msgId]: !prev[msgId] }));
   }
 
+  function handleSelectPyq(pyq: Bcs501PyqItem) {
+    if (isLoading || regeneratingMsgId) return;
+    setPyqDrawerOpen(false);
+    setExamWeightage(pyq.answerFormat);
+    void submitQuestion(pyq.question, pyq.answerFormat);
+  }
+
+  function renderPyqBrowser(compact: boolean = false) {
+    const visiblePyqs =
+      pyqModuleFilter === 0 ? pyqs : pyqs.filter(item => item.module === pyqModuleFilter);
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <FileText size={16} className="text-blue-500" />
+              <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
+                VTU BCS501 · Previous Year & Model Questions
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Click any VTU exam question to auto-set its mark weightage and generate an answer with a diagram.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter PYQs by VTU module">
+          {[
+            { id: 0, label: 'All Modules' },
+            { id: 1, label: 'Mod 1' },
+            { id: 2, label: 'Mod 2' },
+            { id: 3, label: 'Mod 3' },
+            { id: 4, label: 'Mod 4' },
+            { id: 5, label: 'Mod 5' },
+          ].map(mod => {
+            const active = pyqModuleFilter === mod.id;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPyqModuleFilter(mod.id)}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-[#161C2C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                }`}
+              >
+                {mod.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {visiblePyqs.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400 py-4">Loading VTU BCS501 questions...</p>
+        ) : (
+          <div className={`grid gap-2.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            {visiblePyqs.map(pyq => (
+              <button
+                key={pyq.id}
+                type="button"
+                onClick={() => handleSelectPyq(pyq)}
+                disabled={isLoading || Boolean(regeneratingMsgId)}
+                className="group text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#121826] p-3 hover:border-blue-500/60 dark:hover:border-blue-500/60 hover:bg-blue-50/40 dark:hover:bg-[#161F33] transition-colors cursor-pointer disabled:opacity-60 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                    Mod {pyq.module} · {pyq.topic}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded px-1.5 py-0.5 text-[10px] font-medium bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {pyq.paperTag}
+                    </span>
+                    <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300">
+                      {pyq.marks}M
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs sm:text-[13px] leading-snug text-slate-800 dark:text-slate-200 group-hover:text-slate-950 dark:group-hover:text-white">
+                  {pyq.question}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // Find index of latest assistant message to show Regenerate cleanly where appropriate
   let latestAssistantId: string | null = null;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -431,6 +539,21 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setPyqDrawerOpen(prev => !prev)}
+              aria-label="Toggle VTU BCS501 PYQs"
+              aria-expanded={pyqDrawerOpen}
+              className={`flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                pyqDrawerOpen
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
+              }`}
+            >
+              <FileText size={16} />
+              <span>BCS501 PYQs</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleNewChat}
               aria-label="New chat"
               title="New chat"
@@ -456,7 +579,9 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
         <main className="flex-1 overflow-y-auto px-4 sm:px-6">
           <div className="mx-auto max-w-3xl py-6 sm:py-8 space-y-6">
             {messages.length === 0 && !isLoading ? (
-              <div aria-label="Empty conversation area" className="min-h-[40vh]" />
+              <div aria-label="Empty conversation area" className="py-2">
+                {renderPyqBrowser(false)}
+              </div>
             ) : (
               <div className="space-y-6" data-testid="message-thread">
                 {messages.map(msg => {
@@ -740,6 +865,32 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
           </form>
         </footer>
       </div>
+
+      {/* VTU BCS501 PYQ Slide-Over Drawer */}
+      {pyqDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={() => setPyqDrawerOpen(false)}>
+          <aside
+            aria-label="VTU BCS501 Previous Year Questions"
+            onClick={e => e.stopPropagation()}
+            className="h-full w-full max-w-md bg-white dark:bg-[#0B0F19] border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-xl"
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                VTU BCS501 PYQ Bank
+              </span>
+              <button
+                type="button"
+                onClick={() => setPyqDrawerOpen(false)}
+                aria-label="Close PYQ bank"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">{renderPyqBrowser(true)}</div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

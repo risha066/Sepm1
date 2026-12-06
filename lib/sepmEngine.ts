@@ -379,7 +379,8 @@ export function validateSyllabusAndScope(query: string, hasHistory: boolean = fa
     'reverse engineering', 'metrics', 'earned value', 'evm', 'pert', 'cpm',
     'critical path', 'gantt', 'wbs', 'work breakdown', 'resource allocation',
     'monitoring', 'cleanroom', 'formal methods', 'kanban', 'lean', 'devops',
-    'verification', 'chapter', 'section',
+    'verification', 'chapter', 'section', 'garvin', 'contract', 'hooker',
+    'cost-benefit', 'smart', 'adaptive', 'asd',
   ];
 
   let matchesAny = sepmTerms.some(term => queryLower.includes(term));

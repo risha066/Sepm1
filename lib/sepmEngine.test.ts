@@ -10,6 +10,7 @@ import {
   shouldIncludeDiagram,
   validateSyllabusAndScope,
 } from './sepmEngine.ts';
+import { BCS501_PYQS } from './bcs501Pyqs.ts';
 
 test('validateSyllabusAndScope accepts all core SEPM suggested questions', () => {
   const questions = [
@@ -140,4 +141,16 @@ test('deriveConversationTitle trims long questions cleanly', () => {
     deriveConversationTitle('Explain the difference between Waterfall, Incremental, and Spiral process models in detail').length <= 52,
     true
   );
+});
+
+test('all VTU BCS501 PYQs cover all 5 modules, pass scope validation, and map to matching mark weightages', () => {
+  const coveredModules = new Set(BCS501_PYQS.map(p => p.module));
+  assert.deepEqual([...coveredModules].sort(), [1, 2, 3, 4, 5]);
+  for (const pyq of BCS501_PYQS) {
+    const scope = validateSyllabusAndScope(pyq.question, false);
+    assert.equal(scope.valid, true, `Expected valid scope for PYQ ${pyq.id}: ${pyq.question}`);
+    const analysis = analyzeQuestion(pyq.question, 0, pyq.answerFormat);
+    assert.equal(analysis.marks, pyq.marks, `Expected marks=${pyq.marks} for PYQ ${pyq.id}`);
+    assert.equal(shouldIncludeDiagram(pyq.question, [], analysis), true);
+  }
 });

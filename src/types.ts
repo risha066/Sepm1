@@ -61,6 +61,17 @@ export interface SyllabusModule {
   chapters: string;
 }
 
+export interface Bcs501PyqItem {
+  id: string;
+  module: 1 | 2 | 3 | 4 | 5;
+  moduleLabel: string;
+  topic: string;
+  question: string;
+  marks: 2 | 5 | 10;
+  answerFormat: '2_marks' | '5_marks' | '10_marks';
+  paperTag: string;
+}
+
 export interface TextbookCoverage {
   id: 'pressman-7e' | 'hughes-6e';
   title: string;

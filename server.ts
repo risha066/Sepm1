@@ -25,6 +25,7 @@ import {
   validateSyllabusAndScope,
   VerifiedSource,
 } from './lib/sepmEngine.ts';
+import { BCS501_PYQS } from './lib/bcs501Pyqs.ts';
 
 dotenv.config();
 
@@ -370,6 +371,12 @@ app.get('/api/modules', (_req, res) => {
     },
   ];
   res.json({ modules });
+});
+
+app.get('/api/pyqs', (req, res) => {
+  const mod = Number(req.query?.module ?? 0) || 0;
+  const pyqs = mod > 0 ? BCS501_PYQS.filter(p => p.module === mod) : BCS501_PYQS;
+  res.json({ courseCode: 'BCS501', pyqs });
 });
 
 app.get('/api/textbooks/coverage', (_req, res) => {
