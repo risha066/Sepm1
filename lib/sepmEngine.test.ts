@@ -80,7 +80,22 @@ test('analyzeQuestion routes SDLC variants, project management, risk management,
 
   const cmp = analyzeQuestion('Compare Waterfall and Incremental models');
   assert.equal(cmp.taskType, 'comparison');
-  assert.equal(shouldIncludeDiagram('Compare Waterfall and Incremental models', [], cmp), false);
+  assert.equal(shouldIncludeDiagram('Compare Waterfall and Incremental models', [], cmp), true);
+  assert.equal(shouldIncludeDiagram('What is SDLC?', [], sdlcShort), true);
+  assert.equal(shouldIncludeDiagram('What is project management?', [], pm), true);
+  assert.equal(shouldIncludeDiagram('Explain risk management.', [], risk), true);
+
+  const vtu2 = analyzeQuestion('Explain Spiral Model', 0, '2_marks');
+  assert.equal(vtu2.taskType, 'two_marks');
+  assert.equal(vtu2.marks, 2);
+
+  const vtu5 = analyzeQuestion('What is SDLC?', 0, '5_marks');
+  assert.equal(vtu5.taskType, 'five_marks');
+  assert.equal(vtu5.marks, 5);
+
+  const vtu10 = analyzeQuestion('What is SDLC?', 0, '10_marks');
+  assert.equal(vtu10.taskType, 'ten_marks');
+  assert.equal(vtu10.marks, 10);
 });
 
 test('retrieveUnifiedEvidence returns textbook-grounded passages and skips Table of Contents boilerplate', async () => {

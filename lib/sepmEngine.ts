@@ -109,8 +109,24 @@ export function deriveConversationTitle(firstQuestion?: string): string {
   return cleaned.length > 52 ? `${cleaned.slice(0, 49)}...` : cleaned;
 }
 
+const WEIGHTAGE_FORMAT_MAP: Record<string, QuestionTaskType> = {
+  '2_marks': 'two_marks',
+  two_marks: 'two_marks',
+  '5_marks': 'five_marks',
+  five_marks: 'five_marks',
+  concise: 'five_marks',
+  simple: 'five_marks',
+  pointwise: 'five_marks',
+  '10_marks': 'ten_marks',
+  ten_marks: 'ten_marks',
+};
+
 export function detectInstructionMode(query: string, answerFormat?: string): QuestionTaskType {
   const q = query.toLowerCase().trim();
+
+  if (answerFormat && WEIGHTAGE_FORMAT_MAP[answerFormat]) {
+    return WEIGHTAGE_FORMAT_MAP[answerFormat];
+  }
 
   if (/\b(only\s+definition|just\s+definition|only\s+the\s+definition|define\s+only|exact\s+definition)\b/.test(q)) {
     return 'only_definition';
@@ -143,9 +159,6 @@ export function detectInstructionMode(query: string, answerFormat?: string): Que
     return 'only_definition';
   }
 
-  if (answerFormat === 'concise' || answerFormat === 'simple' || answerFormat === 'pointwise') {
-    return 'five_marks';
-  }
   return 'detailed';
 }
 
@@ -575,7 +588,7 @@ export async function retrieveUnifiedEvidence(
       chapterNumbers: analysis.chapterHints.length > 0 ? analysis.chapterHints : undefined,
       sectionPrefixes: analysis.sectionHints.length > 0 ? analysis.sectionHints : undefined,
       includeSummaryChunks: analysis.explicitSummary,
-      limit: analysis.taskType === 'ten_marks' || analysis.taskType === 'detailed' || analysis.taskType === 'process' ? 6 : 4,
+      limit: analysis.taskType === 'ten_marks' || analysis.taskType === 'detailed' || analysis.taskType === 'process' ? 6 : analysis.taskType === 'two_marks' ? 3 : 4,
       aiClient,
     });
 
@@ -683,30 +696,11 @@ export async function retrieveUnifiedEvidence(
 }
 
 export function shouldIncludeDiagram(
-  query: string,
-  chunks: RetrievedEvidence[],
-  analysis: QuestionAnalysis
+  _query: string,
+  _chunks: RetrievedEvidence[],
+  _analysis: QuestionAnalysis
 ): boolean {
-  if (analysis.explicitDiagram) return true;
-  if (
-    analysis.taskType === 'only_definition' ||
-    analysis.taskType === 'two_marks' ||
-    analysis.taskType === 'comparison' ||
-    analysis.taskType === 'summary' ||
-    analysis.taskType === 'short_note' ||
-    analysis.taskType === 'advantages_disadvantages'
-  ) {
-    return false;
-  }
-  const q = query.toLowerCase();
-  const isProcessOrModelFlowTopic =
-    /\b(waterfall|incremental|spiral|prototyping|concurrent\s+model|v-model|generic\s+process|process\s+framework|requirements\s+engineering|elicitation|use\s+case|estimation|cocomo|decomposition|spm\s+activities|activities\s+covered\s+by\s+software\s+project\s+management|project\s+evaluation|layered\s+technology|iso\s*9126|sdlc|life\s*cycle)\b/.test(q);
-  if (analysis.taskType === 'process' && isProcessOrModelFlowTopic) return true;
-  if (isProcessOrModelFlowTopic && chunks.some(c => Boolean(c.mermaidDiagram))) return true;
-  if (/\b(waterfall\s+model|incremental\s+model|spiral\s+model|requirements\s+engineering|process\s+framework)\b/.test(q)) {
-    return true;
-  }
-  return false;
+  return true;
 }
 
 export function parseUsedSourceIndices(rawText: string, totalSources: number): { cleanedText: string; usedIndices: number[] } {
@@ -837,15 +831,15 @@ ${c.content}${includeDiagram && c.mermaidDiagram ? `\nTextbook Reference Diagram
     only_definition:
       'Give ONLY the accurate textbook definition and a concise academic explanation of what the concept means. Do NOT include unrelated background, long extra sections, extra tips, or conclusions.',
     two_marks:
-      'Provide a concise 2-mark exam answer directly answering the question with the textbook definition and 2-3 essential points.',
+      'STRICT VTU 2-MARK SHORT DEFINITION FORMAT (HARD LIMIT): Even if the question says "explain", you MUST keep this strictly to a 2-mark exam answer. Write ONLY: (1) 1–2 crisp textbook definition sentences, and (2) 2–3 ultra-brief single-line bullet points (max ~15 words each; NO nested sub-bullets, NO detailed breakdown of every subcategory—if listing categories, name them concisely in one compact bullet). Total prose BEFORE the diagram MUST stay under 80 words. Then include ONE compact `## Diagram / Flowchart` (4–6 nodes max) with a 1-sentence explanation.',
     summary:
       'The student explicitly asked for a SUMMARY. Provide a concise, well-organized summary covering only the key points of the requested topic.',
     short_note:
       'The student asked for a SHORT NOTE. Provide a focused, concise textbook explanation covering the core concept clearly.',
     five_marks:
-      'Provide a focused 5-mark textbook explanation with clear headings and numbered or bulleted points directly answering the question.',
+      'STRICT VTU 5-MARK STRUCTURED POINTS FORMAT: Write a medium-length 5-mark exam answer (~150–250 words of prose). Open with a 1–2 sentence textbook definition/overview, then present 5–6 clear numbered or bulleted points with **bold key terms** (2–3 lines per point; or a clean comparison table if comparing). Avoid multi-page essays or deep nested sub-bullets. Follow with `## Diagram / Flowchart` and a brief 2-sentence explanation.',
     ten_marks:
-      'Provide a complete, thorough 10-mark textbook explanation covering all relevant subtopics, stages, principles, formulas, examples, and advantages/limitations found in the excerpts.',
+      'STRICT VTU 10-MARK DETAILED ESSAY FORMAT: Write a comprehensive, full-length 10-mark university exam essay (~400–650 words of prose) using clear VTU subheadings: `### 1. Introduction & Textbook Definition`, `### 2. Detailed Explanation` (covering all categories, stages, principles, formulas, or examples in the excerpts, or a full comparison table + detailed analysis), and `### 3. Advantages, Limitations & Applications`. Follow with a detailed `## Diagram / Flowchart` and clear walkthrough.',
     comparison:
       'The student asked to COMPARE / DIFFERENTIATE. Present a clear Markdown comparison table with matching comparison criteria first, followed by focused textbook explanation of each difference. Do NOT include unrelated descriptions or chapters.',
     advantages_disadvantages:
@@ -859,7 +853,7 @@ ${c.content}${includeDiagram && c.mermaidDiagram ? `\nTextbook Reference Diagram
   };
 
   const diagramInstruction = includeDiagram
-    ? `Include a dedicated \`## Diagram / Flowchart\` section with ONE clean, valid \`\`\`mermaid diagram block preserving the textbook's exact stages, labels, and relationships, followed directly below by a brief explanation of the flow.`
+    ? `MANDATORY FOR EVERY QUESTION: Always include a dedicated \`## Diagram / Flowchart\` section with ONE clean, valid \`\`\`mermaid diagram block (preferring \`flowchart TD\` or \`flowchart LR\`, and wrapping any label with parentheses or special characters in quotes like \`A["Label (Info)"]\`) that visually represents the concept, process stages, comparison, or key relationships grounded in the textbook excerpts (preserving the provided Textbook Reference Diagram when available), followed directly below by a brief explanation of the diagram. Never omit this section—even for definitions, 2-mark answers, short notes, summaries, advantages/disadvantages, or comparisons.`
     : `Do NOT include any Mermaid diagram or flowchart for this question.`;
 
   const sdlcTerminologyNote = /\b(sdlc|software\s+development\s+life\s*cycle|life\s*cycle)\b/i.test(question)
@@ -884,10 +878,19 @@ STRICT ACCURACY & GROUNDING RULES:
 11. CITATION TRACKING: At the very end of your response, output a single HTML comment listing ONLY the 1-based Source numbers you actually used (or \`none\` if the topic was not in the textbook excerpts), e.g.:
 <!-- USED_SOURCES: 1, 2 -->`;
 
+  const weightageBanner =
+    analysis.marks === 2
+      ? '\n\nMANDATORY EXAM WEIGHTAGE: VTU 2-MARK SHORT ANSWER. Obey the 80-word prose limit strictly—do NOT write a long list or detailed multi-point essay even if the question says "explain". Include a compact 4–6 node Mermaid diagram.'
+      : analysis.marks === 5
+        ? '\n\nMANDATORY EXAM WEIGHTAGE: VTU 5-MARK STRUCTURED ANSWER. Target ~150–250 words with 5–6 structured points and a Mermaid diagram.'
+        : analysis.marks === 10
+          ? '\n\nMANDATORY EXAM WEIGHTAGE: VTU 10-MARK DETAILED ESSAY. Target ~400–650 words with full VTU essay subheadings, complete textbook details, and a detailed Mermaid diagram.'
+          : '';
+
   const prompt = `${historyContext ? `Recent Conversation Context:\n${historyContext}\n\n` : ''}Retrieved Textbook Excerpts:
 ${contextText}
 
-Student Question: ${question}`;
+Student Question: ${question}${weightageBanner}`;
 
   const candidateModels = ['gemini-4-hydrogen', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
   let lastError: unknown = null;
@@ -937,11 +940,21 @@ Student Question: ${question}`;
 export async function generateGeneralSepmFallbackAnswer(
   ai: GoogleGenAI,
   question: string,
-  historyContext: string = ''
+  historyContext: string = '',
+  analysis?: QuestionAnalysis
 ): Promise<string> {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
+
+  const weightageRule =
+    analysis?.marks === 2
+      ? ' Format as a VTU 2-Mark Short Answer (under 80 words of prose: crisp definition + 2–3 brief 1-line bullets, plus a compact 4–6 node Mermaid diagram).'
+      : analysis?.marks === 5
+        ? ' Format as a VTU 5-Mark Structured Answer (~150–250 words: short definition + 5–6 structured points, plus a Mermaid diagram).'
+        : analysis?.marks === 10
+          ? ' Format as a VTU 10-Mark Detailed Essay (~400–650 words with subheadings, full details, advantages/limitations, plus a detailed Mermaid diagram).'
+          : '';
 
   const systemInstruction = `You are SEPM Intelligence, an academic Software Engineering & Project Management assistant.
 The student asked a SEPM-related question whose specific topic could not be found in the retrieved textbook excerpts.
@@ -951,7 +964,7 @@ This topic is not available in the provided SEPM textbook/reference material.
 Then, leave a blank line and provide a separate, clearly labelled section starting with:
 ### General SEPM Knowledge (Not from Provided Textbook)
 
-In that section, provide a clean, accurate, well-formatted academic explanation of the SEPM concept. Do NOT claim it comes from Pressman or Hughes, and do NOT add unnecessary filler conclusions.`;
+In that section, provide a clean, accurate, well-formatted academic explanation of the SEPM concept,${weightageRule} AND include a dedicated \`## Diagram / Flowchart\` section with ONE clean, valid \`\`\`mermaid diagram block (e.g., \`flowchart TD\` or \`flowchart LR\`) illustrating the concept or flow, followed by a brief explanation below it. Do NOT claim it comes from Pressman or Hughes, and do NOT add unnecessary filler conclusions.`;
 
   const prompt = `${historyContext ? `Recent Conversation Context:\n${historyContext}\n\n` : ''}Student Question: ${question}`;
 

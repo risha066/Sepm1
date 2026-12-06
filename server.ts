@@ -295,7 +295,7 @@ async function processSepmQuestion(params: {
     : '';
 
   if (evidence.length === 0) {
-    const fallbackAnswer = await generateGeneralSepmFallbackAnswer(aiClient, effectiveQuestion, historyContext);
+    const fallbackAnswer = await generateGeneralSepmFallbackAnswer(aiClient, effectiveQuestion, historyContext, analysis);
     return {
       answer: fallbackAnswer,
       sources: [],

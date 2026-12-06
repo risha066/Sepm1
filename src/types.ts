@@ -1,3 +1,5 @@
+export type ExamWeightage = 'academic' | '2_marks' | '5_marks' | '10_marks';
+
 export interface VerifiedSource {
   id: string;
   sourceOrigin: 'pdf_index' | 'curated_baseline';

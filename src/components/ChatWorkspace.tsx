@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  GraduationCap,
   Menu,
   Moon,
   Plus,
@@ -18,8 +19,33 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ChatMessage, ConversationDetail, ConversationSummary } from '../types';
+import { ChatMessage, ConversationDetail, ConversationSummary, ExamWeightage } from '../types';
 import { MermaidDiagram } from './MermaidDiagram';
+
+const VTU_WEIGHTAGE_OPTIONS: ReadonlyArray<{
+  value: ExamWeightage;
+  label: string;
+  subtitle: string;
+  badge: string;
+}> = [
+  { value: 'academic', label: 'Auto (VTU)', subtitle: 'Auto-detect from question', badge: '' },
+  { value: '2_marks', label: '2 Marks', subtitle: 'Short Definitions', badge: 'VTU 2-Mark · Short Definition' },
+  { value: '5_marks', label: '5 Marks', subtitle: 'Structured Points', badge: 'VTU 5-Mark · Structured Points' },
+  { value: '10_marks', label: '10 Marks', subtitle: 'Detailed Essays + Diagrams', badge: 'VTU 10-Mark · Detailed Essay' },
+];
+
+const WEIGHTAGE_BADGE_MAP: Record<string, string> = Object.fromEntries(
+  VTU_WEIGHTAGE_OPTIONS.filter(o => o.badge).map(o => [o.value, o.badge])
+);
+
+function readInitialWeightage(): ExamWeightage {
+  if (typeof window === 'undefined') return 'academic';
+  const saved = window.localStorage.getItem('sepm_exam_weightage');
+  if (saved === '2_marks' || saved === '5_marks' || saved === '10_marks' || saved === 'academic') {
+    return saved;
+  }
+  return 'academic';
+}
 
 interface ChatWorkspaceProps {
   isDark: boolean;
@@ -54,6 +80,13 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
     return false;
   });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [examWeightage, setExamWeightage] = useState<ExamWeightage>(readInitialWeightage);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('sepm_exam_weightage', examWeightage);
+    }
+  }, [examWeightage]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -110,7 +143,7 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
         body: JSON.stringify({
           message: trimmed,
           moduleFilter: 0,
-          answerFormat: 'academic',
+          answerFormat: examWeightage,
         }),
       });
 
@@ -153,7 +186,7 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
           body: JSON.stringify({
             messageId: assistantMessageId,
             moduleFilter: 0,
-            answerFormat: 'academic',
+            answerFormat: examWeightage,
           }),
         }
       );
@@ -549,6 +582,13 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
                                 {sourcesExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                               </button>
                             )}
+
+                            {msg.format && WEIGHTAGE_BADGE_MAP[msg.format] && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                <GraduationCap size={12} className="text-blue-500" />
+                                {WEIGHTAGE_BADGE_MAP[msg.format]}
+                              </span>
+                            )}
                           </div>
 
                           {sources.length > 0 && sourcesExpanded && (
@@ -626,8 +666,50 @@ export function ChatWorkspace({ isDark, onToggleTheme }: ChatWorkspaceProps) {
               e.preventDefault();
               void submitQuestion(input);
             }}
-            className="mx-auto max-w-3xl"
+            className="mx-auto max-w-3xl space-y-2"
           >
+            {/* VTU Exam Weightage Selector */}
+            <div
+              role="radiogroup"
+              aria-label="VTU exam weightage format"
+              className="flex flex-wrap items-center gap-1.5 px-1"
+            >
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                <GraduationCap size={13} className="text-blue-500" />
+                VTU Weightage:
+              </span>
+              {VTU_WEIGHTAGE_OPTIONS.map(option => {
+                const selected = examWeightage === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={option.subtitle}
+                    onClick={() => setExamWeightage(option.value)}
+                    disabled={isLoading || Boolean(regeneratingMsgId)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                      selected
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-[#161C2C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/70 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>{option.label}</span>
+                    {option.value !== 'academic' && (
+                      <span
+                        className={`hidden sm:inline text-[10px] ${
+                          selected ? 'text-blue-100' : 'text-slate-400 dark:text-slate-400'
+                        }`}
+                      >
+                        · {option.subtitle}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex items-end gap-2 rounded-3xl border border-slate-200 dark:border-slate-700/70 bg-slate-100/80 dark:bg-[#161C2C] px-4 py-2.5 shadow-sm focus-within:border-blue-500/60 dark:focus-within:border-blue-500/60 transition-colors">
               <textarea
                 ref={textareaRef}
